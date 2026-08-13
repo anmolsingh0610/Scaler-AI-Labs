@@ -1,0 +1,8 @@
+presidio-analyzer
+presidio-anonymizer
+spacy
+python-docx
+PyMuPDF
+Faker
+streamlit
+pandas
