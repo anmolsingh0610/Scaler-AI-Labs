@@ -10,36 +10,34 @@ fake = Faker()
 
 # Define fake generators for different entity types
 def fake_name(_):
-    return fake.name()
+    return "John Doe"
 
 def fake_email(_):
-    return fake.email()
+    return "john.doe@example.com"
 
 def fake_phone(_):
-    return fake.phone_number()
+    return "+91 1234567645"
 
 def fake_address(_):
-    # Ensure it's a single line address for simplicity
-    return fake.address().replace('\n', ', ')
+    return "123 Main St, Anytown, AN 12345"
 
 def fake_company(_):
-    return fake.company()
+    return "Acme Corp"
 
 def fake_ssn(_):
-    return fake.ssn()
+    return "000-00-0000"
 
 def fake_credit_card(_):
-    return fake.credit_card_number()
+    return "0000-0000-0000-0000"
 
 def fake_dob(_):
-    return fake.date_of_birth().strftime('%m/%d/%Y')
+    return "01/01/1900"
 
 def fake_ip(_):
-    return fake.ipv4()
+    return "192.168.1.1"
 
 def fake_aadhar(_):
-    # Fake 12 digit Aadhar format XXXX XXXX XXXX
-    return f"{fake.random_number(digits=4, fix_len=True)} {fake.random_number(digits=4, fix_len=True)} {fake.random_number(digits=4, fix_len=True)}"
+    return "1234 5678 9012"
 
 # Initialize Analyzer and Anonymizer
 try:
