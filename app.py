@@ -1,7 +1,8 @@
 import streamlit as st
 import tempfile
 import os
-from process_document_v2 import process_pdf_to_docx_v2
+import time
+from process_document_v3 import process_pdf_to_docx_v3
 
 st.title("PII Redaction Tool")
 
@@ -28,7 +29,7 @@ if uploaded_file is not None:
                 
                 # Process the file
                 try:
-                    process_pdf_to_docx_v2(input_path, output_path)
+                    process_pdf_to_docx_v3(input_path, output_path)
                     
                     st.success("Redaction complete!")
                     
