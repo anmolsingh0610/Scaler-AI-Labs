@@ -80,7 +80,9 @@ def process_pdf_to_docx_v3(input_pdf_path: str, output_docx_path: str):
                             # generate fake text
                             fake_text = ""
                             if r.entity_type in operators:
-                                fake_text = operators[r.entity_type].custom_value["lambda"](None)
+                                # Use coordinates as a unique seed for hashing
+                                unique_str = f"{r.entity_type}_{r.left}_{r.top}"
+                                fake_text = operators[r.entity_type].custom_value["lambda"](unique_str)
                             else:
                                 fake_text = f"<{r.entity_type}>"
                                 
