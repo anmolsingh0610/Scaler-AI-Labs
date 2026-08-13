@@ -2,29 +2,27 @@ import os
 import io
 from pdf2docx import Converter
 from docx import Document
-from PIL import Image
-from redact_logic import redact_text
+from PIL import Image, ImageDraw, ImageFont
+from redact_logic import analyzer, operators, redact_text
 
-# Conditionally import ImageRedactorEngine
 try:
-    from presidio_image_redactor import ImageRedactorEngine
+    from presidio_image_redactor import ImageAnalyzerEngine
 except ImportError:
-    ImageRedactorEngine = None
+    ImageAnalyzerEngine = None
 
 def process_pdf_to_docx_v3(input_pdf_path: str, output_docx_path: str):
     """
     Converts PDF to DOCX preserving layout, then redacts text AND images inside the DOCX.
+    For images, it uses OCR to find PII and draws fake data over the bounding boxes.
     """
     temp_docx = "temp_conversion.docx"
     
     print("Converting PDF to DOCX while preserving layout...")
-    # Convert PDF to DOCX
     cv = Converter(input_pdf_path)
     cv.convert(temp_docx, start=0, end=None)
     cv.close()
     
     print("Redacting text and images inside the DOCX...")
-    # Open the converted DOCX
     doc = Document(temp_docx)
     
     # 1. Redact text in paragraphs
@@ -35,7 +33,6 @@ def process_pdf_to_docx_v3(input_pdf_path: str, output_docx_path: str):
                 if redacted != para.text:
                     para.text = redacted
             except Exception as e:
-                print(f"Error redacting paragraph: {e}")
                 pass
                 
     # 2. Redact text in tables
@@ -51,11 +48,19 @@ def process_pdf_to_docx_v3(input_pdf_path: str, output_docx_path: str):
                         except Exception:
                             pass
                             
-    # 3. Redact images
-    if ImageRedactorEngine:
-        print("Initializing Image Redactor Engine...")
-        engine = ImageRedactorEngine()
+    # 3. Redact images with custom fake text drawing
+    if ImageAnalyzerEngine:
+        print("Initializing Custom Image Analyzer Engine...")
+        engine = ImageAnalyzerEngine(analyzer_engine=analyzer)
         
+        # Load a default font or just rely on default PIL font
+        try:
+            # Try to load a generic truetype font if available, fallback to default
+            # PIL default font doesn't scale well, but it works
+            font = ImageFont.load_default()
+        except:
+            font = None
+
         for rel in doc.part.rels.values():
             if "image" in rel.target_ref:
                 img_part = rel.target_part
@@ -66,14 +71,33 @@ def process_pdf_to_docx_v3(input_pdf_path: str, output_docx_path: str):
                     if pil_img.mode != 'RGB':
                         pil_img = pil_img.convert('RGB')
                     
-                    # Redact the image using OCR
-                    print(f"Redacting image {rel.target_ref}...")
-                    redacted_img = engine.redact(pil_img)
+                    print(f"Analyzing image {rel.target_ref} for PII...")
+                    results = engine.analyze(pil_img)
                     
-                    # Save back to bytes
-                    out_bytes = io.BytesIO()
-                    redacted_img.save(out_bytes, format='PNG')
-                    img_part._blob = out_bytes.getvalue()
+                    if results:
+                        d = ImageDraw.Draw(pil_img)
+                        for r in results:
+                            # generate fake text
+                            fake_text = ""
+                            if r.entity_type in operators:
+                                fake_text = operators[r.entity_type].custom_value["lambda"](None)
+                            else:
+                                fake_text = f"<{r.entity_type}>"
+                                
+                            # Draw a black box over the PII
+                            d.rectangle([r.left, r.top, r.left+r.width, r.top+r.height], fill=(0, 0, 0))
+                            
+                            # Draw the fake text in white
+                            if font:
+                                d.text((r.left, r.top), fake_text, fill=(255, 255, 255), font=font)
+                            else:
+                                d.text((r.left, r.top), fake_text, fill=(255, 255, 255))
+                                
+                        # Save modified image back to bytes
+                        out_bytes = io.BytesIO()
+                        pil_img.save(out_bytes, format='PNG')
+                        img_part._blob = out_bytes.getvalue()
+                        print(f"Redacted {len(results)} items in {rel.target_ref}")
                 except Exception as e:
                     print(f"Skipping or failed to redact image: {e}")
     else:
@@ -82,7 +106,6 @@ def process_pdf_to_docx_v3(input_pdf_path: str, output_docx_path: str):
     doc.save(output_docx_path)
     print(f"Processed document saved to {output_docx_path}")
     
-    # Clean up temp file
     if os.path.exists(temp_docx):
         os.remove(temp_docx)
 
